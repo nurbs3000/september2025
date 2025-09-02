@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual-Range Custom Slider</title>
+    <style> /* Internal CSS styling */
+        *{ /* Universal selector */
+            margin: 0; /* Removes default margin */
+            padding: 0; /* Remves defalut padding */
+            box-sizing: border-box; /* Includes boder and padding in element's total width and height */
+        }
+        body{ /* Type selector */
+            min-width: 100%; /* Ensures full width */
+            height: 100vh; /* 100% of the viewport's height */
+            display: grid; /* CSS Grid layout */
+            grid: 60px 1fr / 1fr; /* Shorthand for grid-template-rows / grid-template-columns */
+            grid-template-areas: 'header' 'main'; /* Defines named grid areas */
+            place-items: center; /* Centers grid items horizonally and vertically */
+        }
+        #top{ /* ID selector */
+            width: 40vw; /* 40% of the viewport's width */
+            height: 100%; /* 100% of the parent's height (60px) */
+            grid-area: header; /* Places in the 'header' grid area */
+            position: relative; /* Positionin context for children */
+        }
+        .circle{ /* Class selector */
+            border-radius: 50%; /* Circular shape */
+            grid-area: main; /* Places elements in the 'main' grid area */
+        }
+        #whiteCircle{ /* ID selector */
+            background-color: white; 
+        }
+        #redCircle{ /* ID selector */
+            background-color: maroon;
+        }
+    </style>
+    <body> <!-- Contains visible content -->
+        <div id="top"></div> <!-- Container for custom slider -->
+        <div id="redCircle" class="circle"></div> <!-- Serve as background -->
+        <div id="whiteCircle" class="circle"></div><!-- Serve as foregroung-->
+        <script> // Embedded JavaScript
+
+//*************************** LOGIC *********************************
+class twoValueSlider{ // Class for dual-thumb slider component -->
+    constructor(elem, min = 0, max = 100) { // Contructor with element reference and defalt min/max values
+        this.elem = elem; // Reference to parent DOM element
+        this.min = min; // Minimum value of slider range
+        this.max = max; // Maximum value of slider range
+        this.range = max-min; // Range
+        [this.minValue, this.maxValue] = [max/3, max/3*2]; // Destructurin syntax. Initial thumbs positions at 1/2 and 2/3 of range
+        this.padding = 20; // Internal padding for canvas within container
+        this.thumbRadius = 9; // Visual radius of slider thumbs in pixels
+        // 1. Create the canvas and apply basic styles
+        this.canvasElem = document.createElement('canvas'); // Create canvas element
+        this.canvasElem.style.position = 'absolute'; // Position canvas absolutely within its contaner
+        this.canvasElem.style.left = this.padding + 'px'; // Left padding
+        this.canvasElem.style.backgroundColor = 'gainsboro'; // Optional. Sets canvas background color
+        this.ctx = this.canvasElem.getContext('2d'); // 2D canvas drawing context
+        // 2. Append the canvas to the DOM FIRST
+        this.elem.append(this.canvasElem); // Append canvas to DOM
+        // 3. NOW, after appending, read the final dimensions
+        this.W = this.elem.offsetWidth-2*this.padding; // Calculates canvas width (container width minus 2 paddings)
+        this.H = this.elem.offsetHeight; // Get canvas height from container height
+        this.canvasElem.width = this.W; // Sets canvas width
+        this.canvasElem.height = this.H; // Sets canvas height
+        // 4. Now set up event listeners and render
+        this.canvasElem.addEventListener('mousemove', e => this.#handleMouse(e));
+        this.canvasElem.addEventListener('mousedown', e => this.#handleMouse(e));
+        this.canvasElem.addEventListener('mouseup', e => this.#handleMouse(e));
+        this.canvasElem.addEventListener('mouseleave', e => this.#handleMouse(e));
+        this.color1 = 'dodgerBlue'; // Primary color for active track and thumbs
+        this.color2 = 'gray'; // Secondary color for inactive track
+        this.#render(); // Perform the initial render
+    }
+    #render(){ // Private method. Draw all slider elements.
+        this.ctx.clearRect(0,0,this.W,this.H); // Clear entire canvas
+        this.ctx.lineWidth = 6; // Sets width of track lines
+        this.ctx.lineCap = 'round'; // Makes track line ends rounded
+        this.ctx.beginPath(); // Starts drawing path for inactive track
+        this.ctx.strokeStyle = this.color2; // Sets color for inactive track
+        this.ctx.moveTo(3,this.H/2); // Moves to starting point
+        this.ctx.lineTo(this.W-3,this.H/2); // Draws line to end point
+        this.ctx.stroke(); // Stroke the inactive track path
+        this.ctx.beginPath(); // Starts drawing path for active track
+        this.ctx.strokeStyle = this.color1; // Sets color for active track
+        this.ctx.moveTo(this.#valToX(this.minValue),this.H/2); // Staring point (at min thumb position)
+        this.ctx.lineTo(this.#valToX(this.maxValue),this.H/2); // Line to end point of active track (at max thumb position)
+        this.ctx.stroke(); // Stroke the active track path
+        drawThumb.call(this,this.minValue); // Calls helper fn to draw min thumb
+        drawThumb.call(this,this.maxValue); // the same for max thumb
+        function drawThumb(val){ // Helper function to draw thumb
+            const x = this.#valToX(val); // Converts value to x coordinate
+            this.ctx.beginPath(); // Start drawing path for thumb
+            this.ctx.fillStyle = this.color1; // Sets fill color 
+            this.ctx.arc(x,this.H/2,this.thumbRadius,0,Math.PI*2); // Draw circle 
+            this.ctx.fill(); // Fills it
+        }
+    }
+    #handleMouse(e){ // Private method to handle all mouse events
+        const rect = this.canvasElem.getBoundingClientRect(); // Get object containig panvas positions relative to viewport
+        [this.mX,this.mY] = [e.clientX-rect.left,e.clientY-rect.top]; // Destructuring syntac. Calculate mouse coordinates relative to canvas
+        switch(e.type){ // Switch based on event type
+            case 'mousemove': // Handles moues movement
+                if(!(this.isDraggingMin || this.isDraggingMax)) return; // Exit if no thums is currently dragged
+                const dVal = (this.mX-this.initialmX)*(this.range/this.W); // Calculate value change based on mouse movement
+                const newValue = this.initialVal+dVal; // Calculates new thumb value
+                if(this.isDraggingMin) this.minValue = this.#clamp(newValue,this.min,this.maxValue); // Updates min value and clamps it to valid range
+                else this.maxValue = this.#clamp(newValue,this.minValue,this.max); // Update max value and clamps it to valid range
+                this.#render(); // Re-renders slider with updated values
+            break;
+            case 'mousedown': // Handle mouse down event (start dragging)
+                [this.minValue,this.maxValue].forEach((val,i)=>{ // Checks both thumb values
+                    if(this.#isOver(val)){ // Tests if mouse is over current thumb
+                        [this.initialmX,this.initialmY] = [this.mX,this.mY]; // Destructuring syntax. Stores initail mouse potitions (drag operation has started)
+                        this.initialVal = val; // Sets initial thumb value
+                        if(i) this.isDraggingMax = true; // Sets dragging flag for max thumb (index 1)
+                        else this.isDraggingMin = true; // or sets dragging flag for min thumb (index 0)
+                    }
+                });
+            break;
+            case 'mouseleave': // Handles mouse leaving canvas (cancel dragging)
+            case 'mouseup': // Handles mouse release (end dragging)
+                this.isDraggingMin = false; // Reset dragging flag
+                this.isDraggingMax = false; // the same 
+                this.elem.dispatchEvent(new CustomEvent('change', // Dispatches custom event with new values
+                {detail:{minValue:this.minValue, maxValue:this.maxValue}}));
+            break;
+        }
+    }
+    #valToX = (val)=>(val-this.min)/this.range*this.W; // Private method: converts value to x-coordinate on canvas
+    #isOver = (val)=>Math.hypot(this.#valToX(val)-this.mX, this.H/2-this.mY) < this.thumbRadius; // Private method: checks if mouse is over thumb using Pythagorian theorem
+    #clamp = (v,min,max)=>Math.max(Math.min(v,max), min); // Private method: restricts value between min and max
+}
+//*************************** INITIALIZATION ************************
+const topElem = document.querySelector('#top'); // Reference to slider container
+const wCircleElem = document.querySelector('#whiteCircle'); // white circle
+const rCircleElem = document.querySelector('#redCircle'); // red circle
+onload = ()=>new twoValueSlider(topElem, 0, innerWidth); // Initializes slider when window loads, using viewport width as max value
+topElem.addEventListener('change', e=>{ // Listens for custom change events from slider
+    const {minValue, maxValue} = e.detail; // Destructures min and max value for convenience
+    wCircleElem.style.width = wCircleElem.style.height = minValue+'px'; // Sets white circle dimensions to minValue
+    rCircleElem.style.width = rCircleElem.style.height = maxValue+'px'; // Sets red circle dimensions to maxValue
+});
+//*******************************************************************
+        </script>
+    </body>
+</html>
