@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Palindrome</title>
+    </head>
+    <body>
+        <h1>Palinrome</h1>
+        <h2>A palindrome is a word, number, or phrase that reads the same backward and forward.</h2>
+        <script>
+//*******************************************************************
+const sentence = 'step on no pets';
+
+// 🔁 Reverse and compare
+function isPalindromeReverse(str){
+    return str === str.split('').reverse().join('');
+}
+
+// 🔄 For loop (character comparison)
+function isPalindromeLoop(str){
+    for(let i = 0; i < str.length/2; i++){
+        if(str[i] !== str[str.length-1-i]) return false;
+    }
+    return true;
+}
+
+// 🎯 Two pointers (while loop)
+function isPalindromePointers(str){
+    let left = 0;
+    let right = str.length-1;
+    while(left < right){
+        if(str[left] !== str[right]) return false;
+        left++;
+        right--;
+    }
+    return true;
+}
+
+// 🧩 Array every 
+function isPalindromeEvery(str){
+    return str.split('').every((char,i)=>{
+        return char === str[str.length-1-i];
+    });
+}
+
+// 🌀 Recursion
+function isPalindromeRecursive(str){
+    if(str.length <= 1) return true;
+    if(str[0] !== str[str.length-1]) return false;
+    return isPalindromeRecursive(str.slice(1,-1));
+}
+
+// 📚 Stack-Based
+function isPalindromeStack(str) {
+    const stack = [];
+    let i = 0;
+    // Push first half of characters onto the stack
+    for (i; i < Math.floor(str.length / 2); i++) {
+        stack.push(str[i]);
+    }
+    // If the string length is odd, skip the middle character
+    if (str.length % 2 !== 0) {
+        i++;
+    }
+    // Pop from the stack and compare with the second half
+    for (i; i < str.length; i++) {
+        if (stack.pop() !== str[i]) return false;
+    }
+    return true;
+}
+
+console.log(isPalindromeReverse(sentence));
+console.log(isPalindromeLoop(sentence));
+console.log(isPalindromeEvery(sentence));
+console.log(isPalindromeRecursive(sentence));
+console.log(isPalindromePointers(sentence));
+console.log(isPalindromeStack(sentence));
+//*******************************************************************
+        </script>
+    </body>
+</html>
