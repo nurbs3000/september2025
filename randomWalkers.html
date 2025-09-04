@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Random Walkers</title>
+        <style> /* Internal CSS styling */
+            *{ /* Universal selector */
+                margin: 0; /* Remove defalut margin */
+                padding: 0; /* Remove defalut padding */
+                box-sizing: border-box; /* Include border and padding in element's total width and height */
+            }
+            figure{ /* Type selector */
+                width: 100vw; /* 100% of the viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                background-color: aliceBlue; /* you choice */
+                position: relative; /* positioning context for canvas */
+                overflow: hidden; /* clip overflow, no scrollbars */
+            }
+            canvas{ /* Type selector */
+                position: absolute;
+            }
+        </style>
+    </head>
+    <body>
+        <figure> <!-- Containter for canvas -->
+            <canvas></canvas> <!-- Drawing board for 2d graphics -->
+        </figure>
+        <script>
+//*************************** GLOBAL VARIABLES **********************
+const figureElem = document.querySelector('figure'); // Reference to figure
+const canvasElem = document.querySelector('canvas'); // Reference to canvas
+const ctx = canvasElem.getContext('2d'); // 2D rendering context for canvas
+let previousFrameTimestamp; // Stores timestamp of previous animation frame
+const BASE_VELOCITY = .3; // Base speed constant px/millisecond
+const randWorkers = []; // Array to store all worker instances.
+//*************************** LOGIC *********************************
+class randWorker{// Class represening individual workes
+    constructor(){ // Constructor for creating new workers
+        const {width:W,height:H} = canvasElem; // Desctucturing syntax with aliases.
+        this.x = Math.random()*W; // Random initial x position
+        this.y = Math.random()*H; // Random initial y position
+        this.velX = 0; // Initial x velocity
+        this.velY = 0; // Initial y velocity
+        this.color = `hsl(${Math.random()*360},100%,50%)`; // Random HSL color
+        this.size = 4; // Worker's size in pixels
+    }
+    update(t){ // Update worker based on elapsed time 
+        const {width:W,height:H} = canvasElem; // Destructurin syntax
+        this.x += this.velX*t; // Update x position
+        this.y += this.velY*t; // Update y position
+        this.velX = (Math.random()-.5)*BASE_VELOCITY; // New random x velocity
+        this.velY = (Math.random()-.5)*BASE_VELOCITY; // New random y velocity
+        this.x = (this.x+W)%W; // Wrap around x edges
+        this.y = (this.y+H)%H; // Wrap around y edges
+    }
+    render(){ // Draw the worder on canvas
+        ctx.fillStyle = this.color; // Set fill color to 'this' worker color
+        ctx.fillRect(this.x,this.y,this.size,this.size); // Draw square at worker's position
+    }
+}
+function animate(currentTimestamp){ // Main animation loop
+    const elapsedTime = currentTimestamp-previousFrameTimestamp; // Time since last frame
+    previousFrameTimestamp = currentTimestamp; // Update for next frame calculation
+    randWorkers.forEach(rw=>{ // Loop through each worker
+        rw.update(elapsedTime); // Update worker position
+        rw.render(); // Draw worker
+    });
+    requestAnimationFrame(animate); // Continue animation loop
+}
+//*************************** INITIALIZATION ************************
+onload = ()=>{ // Run when page finished loading
+    [canvasElem.width,canvasElem.height] = [figureElem.offsetWidth,figureElem.offsetHeight]; // Destructuing syntax. Set canvas size
+    const addWorkerInterval = setInterval(() => { // Add workers at interval
+        randWorkers.push(new randWorker()); // Create and add new worker
+        if (randWorkers.length >= 600) { // Stop at 600 workers
+            clearInterval(addWorkerInterval); // Cancel the interval.
+        }
+    }, 1000); // every 1000ms (1 second)
+    previousFrameTimestamp = performance.now(); // Initialize timestamp
+    requestAnimationFrame(animate); // Start animation loop
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
