@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Arrows</title>
+        <style> /* Internal CSS styling */
+            *{ /* Universal selector */
+                margin: 0; /* Remove default margin */
+                padding: 0; /* Remove default padding */
+                box-sizing: border-box; /* Include border and padding in element's total width and height */
+            }
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures body takes full viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                display: flex; /* Flexbox layout */
+                flex-direction: column; /* Stack childred vertically */
+            }
+            header{ /* Type selector */
+                width: 100%; /* Takes 100% of available parent's width */
+                height: 70px; /* Fixed height */
+                display: flex; /* Flexbox layout */
+                justify-content: space-evenly; /* Evenly spases chidren across main axis */
+                align-items: center; /* Centers children along cross axis */
+                background-color: silver; /* Your choice */
+            }
+            main{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 100%; /* 100% of available parent's height (100vh - 70px) */
+                background-color: ghostWhite;
+                position: relative; /* Positioning context for children (divs representing arrows) */
+            }
+        </style>
+    </head>
+    <body> <!-- Top level container -->
+        <header> <!-- Container for control elements -->
+            <section>
+                Stem width:<data class="stemWidth"></data> px
+                <br>
+                <input type="range" class="stemWidth" min="1" max="22" value="12" autocomplete="off">
+            </section>
+            <section>
+                Head width:<data class="headWidth"></data> px
+                <br>
+                <input type="range" class="headWidth" min="3" max="50" value="30" autocomplete="off">
+            </section>
+            <section>
+                Head Length:<data class="headLength"></data> px
+                <br>
+                <input type="range" class="headLength" min="3" max="50" value="25" autocomplete="off">
+            </section>
+            <section>
+                Color:<br>
+                <input type="color" class='color' value="#a01010" autocomplete="off">
+            </section>
+        </header>
+        <main></main> <!-- Container for arrows -->
+        <script type="module"> // Ensures sript runs after DOM is parsed. Enables ES6 features: local scope, strict mode.
+//*************************** GLOBAL VARIABLES **********************
+const mainElem = document.querySelector('main'); // Referenct to main
+const sys = {}; // Object to store current system state/settings.
+const points = []; // Array to store slick coordinates
+//*************************** EVENTS ********************************
+document.querySelector('header').addEventListener('change',handleControls); // Listen for changes in control inputs
+mainElem.addEventListener('click',handleMouse); // Listens for click events
+
+//*************************** LOGIC *********************************
+function createArrow(){ // Construct arrow and add it to the main element
+    const [A,B] = [points[points.length-2],points[points.length-1]]; // Desctucruing syntax. Gets last two points from array
+    const dist = Math.hypot(B.x-A.x, B.y-A.y); // Calculates distance between points
+    const minDist = sys.stemWidth*2+sys.headLength; // Calculates minimal distance needed for arrow
+    if(dist < minDist) {points.pop(); return;} // Removes last point if distance is insufficient
+    const angle = Math.atan2(B.y-A.y, B.x-A.x); // Calculate angle of vector (A,B) 
+    const stemElem = document.createElement('div'); // Create div element for arrow stem
+    const divWidth = dist-sys.stemWidth-sys.headLength; // Calculate stem width
+    Object.assign(stemElem.style, { // Applies styles to stem element
+        left: `${A.x}px`, // Left from A point's x coordinate
+        top: `${A.y}px`, // Top from A point's y coordinate
+        width:`${divWidth}px`, // Sets stem width
+        height: `${sys.stemWidth}px`, //Sets stem height from system settings
+        backgroundColor: sys.color, // Sets stem color from system settings
+        position: 'absolute', // Enables positioning
+        transformOrigin: `${-sys.stemWidth}px ${sys.stemWidth/2}px`, // Sets rotation origin point
+        transform: `translate(${sys.stemWidth}px, ${-sys.stemWidth/2}px) rotate(${angle}rad)`, // Positions and rotate stem
+    });
+    const headElem = document.createElement('div'); // Create div element of arrow head
+    Object.assign(headElem.style,{ // Applies styles to head element
+        left: `${divWidth}px`, // Positions head at end of stem
+        top: `${-sys.headWidth/2+sys.stemWidth/2}px`, // Vertically centers head on stem
+        width: '0', // Creates triangle using border technique
+        height: '0',
+        position: 'absolute', // Enables positioning 
+        borderLeft: `${sys.headLength}px solid ${sys.color}`, // Forms the pointed head
+        borderTop: `${sys.headWidth/2}px solid transparent`, // Forms top part of trianle
+        borderBottom: `${sys.headWidth/2}px solid transparent`, // Forms bottom part of trianle
+        
+    });
+    stemElem.append(headElem); // Places head inside stem element
+    mainElem.append(stemElem); // Adds complete arrow to main element
+}
+function handleControls(){ // Read all controls 
+    ['stemWidth','headWidth','headLength','color'].forEach(cl=>{ // Iterate over all control element's class names
+        const value = document.querySelector(`input.${cl}`).value; // Gets current value from input elemet.
+        sys[cl] = (value.charAt(0) === '#') ? value : (document.querySelector(`data.${cl}`).textContent = parseInt(value), parseInt(value)); // Updates system settings and data display
+    });
+}
+function handleMouse(e){ // Handles click
+    const [x,y] = [e.clientX-mainElem.offsetLeft,e.clientY-mainElem.offsetTop]; // Desctructuing syntax. Get local (relative to main element) mouse coordinates.
+    points.push({x,y}); // Stores click coordinates
+    if(points.length > 1) createArrow(); // Don't call createArray() if there is only one(first) point.
+}
+//*************************** INITIALIZATION ************************
+handleControls(); // Initialize system settings with default values
+//*******************************************************************
+        </script>
+    </body>
+</html>
