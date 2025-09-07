@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Ripple algorithm</title>
+        <style> /* Internal CSS styling */
+            *{ /* Universal selector */
+                margin: 0; /* Removes default margin */
+                padding: 0; /* Removes default padding */
+                box-sizing: border-box; /* Includes padding and border in element's total width and height */
+            }
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures body takes full viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                display: flex; /* Flexbox layout */
+                flex-direction: column; /* Stack children vertically */
+            }
+            header{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 70px; /* Fixed heigth */
+                background-color: skyBlue; /* Your choice. Optional */
+                display: flex; /* Flexbox layout */
+                justify-content: space-evenly; /* Spaces children evenly */
+                align-items: center; /* Centers children vertically */
+                font: 2vw Arial; /* Responsive font */
+            }
+            figure{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 100%; /* 100% of available parent's height (100vh - 70px) */
+                background-color: steelBlue; /* Your choice. Optional */
+                position: relative; /* Positioning context for canvas */
+                display: grid; /* CSS grid layout */
+                place-items: center; /* Center childed horizontally and vertically */
+            }
+            canvas{ /* Type selector */
+                position: absolute; /* Position absolutely within relative parent (figure) */
+            }
+        </style>
+    </head>
+    <body> <!-- Top level container for the document's visible content -->
+        <header> <!-- Container for control elements -->
+            <section>Cell size, px<br>
+                <input type="number" class="cellSize" min="4" max="30" value="10">
+            </section>
+            <section>Show grid<br>
+                <input type="checkbox" class="showGrid" checked autocomplete="off" style="width:22px;height:22px;">
+            </section>
+            <section>Cycle time<data class="cycleTime"></data> ms<br>
+                <input type="range" class="cycleTime" min="10" max="300" value="35" autocomplete="off">
+            </section>
+        </header>
+        <figure>
+            <canvas></canvas>
+        </figure>
+        <script>
+//*************************** GLOBAL VARIABLES **********************
+// References to DOM elements
+const headerElem = document.querySelector('header');
+const figureElem = document.querySelector('figure');
+const canvasElem = document.querySelector('canvas');
+const ctx = canvasElem.getContext('2d'); // 2D rendering context for the canvas
+const sys = { // Configuration object for system settings
+    dampingFactor: 0.97, // How quickly waves lose energy (0-1)
+    impulseStrength: 70, // Height of wave when cursof moves (0-100)
+    previousTimestamp: undefined, // Last animation frame time
+};
+let currGrid, prevGrid; // 2D arrays for current and previous wave states
+
+//*************************** EVENTS ********************************
+headerElem.addEventListener('input',inputHandler); // Handles changes to control inputs
+canvasElem.addEventListener('mousemove',mouseHandler); // Listen for mouse movement on canvas
+
+//*************************** LOGIC *********************************
+function initialize(){ // Sets up or reset the simulation grid
+    // Callculate number of rows and columns based on container size and cell size
+    sys.rowQt = figureElem.offsetHeight/sys.cellSize | 0; // Bitwise OR (| 0) is Math.floor fast and concise alternative
+    sys.colQt = figureElem.offsetWidth/sys.cellSize | 0;
+    // Sets canvas dimensions to match grid 
+    canvasElem.width = sys.colQt*sys.cellSize;
+    canvasElem.height = sys.rowQt*sys.cellSize;
+    const rect = canvasElem.getBoundingClientRect(); // Get object containing canvas position and size
+    [sys.canvasLeft,sys.canvasTop] = [rect.left,rect.top]; // Destructuring syntax. Stores canvas position, required for mouse position calculation(relative to canvas)
+    // Create 2D arrays for current and previous wave states, initialized to 0 (flat)
+    currGrid = create2DArray(sys.rowQt,sys.colQt,0);
+    prevGrid = create2DArray(sys.rowQt,sys.colQt,0);
+    function create2DArray(rQ,qQ,val){ // Helper function to create 2D arrays
+        return Array.from({length:rQ},()=> // Create array of rQ rows
+            Array.from({length:qQ}).fill(val)); // Each row is array of qQ columns and filled with val
+    }
+}
+function gridIterator(callback){ // Utility functio to iterate through all grid cells
+    for(let row = 0; row < sys.rowQt; row++) // For each row
+        for(let col = 0; col < sys.colQt; col++) // For each column
+            callback(row,col); // Executes callback function with current row and column
+}
+function renderGrid(){ // Draws the current state of the grid to the canvas
+    const {width:W,height:H} = canvasElem; // Destructuring syntax with aliases. Gets canvas dimensions, for convenience.
+    const cS = sys.cellSize; // Shortcut alias for cell size
+    ctx.clearRect(0,0,W,H); // Clears the entire canvas
+    gridIterator((r,c)=>{ // Iterates through every cell
+        ctx.fillStyle = `hsl(240,100%,${currGrid[r][c]+20}%)`; // Sets fill color based on wave height (lighter blue for higher values)
+        ctx.fillRect(c*cS,r*cS,cS,cS); // Draws cell as a square
+    });
+    if(!sys.showGrid) return; // Skips grid drawing if disabled
+    ctx.strokeStyle = '#555'; // Gray grid lines
+    ctx.lineWidth = 1; // Thin line width
+    [0,1].forEach(v=>{ // Draws both horizontal (v=0) and vertical (v=1) lines
+        for(let p = cS; p < (v?H:W); p += cS){ // Steps through each grid line position
+            ctx.beginPath(); // Starts new path
+            ctx.moveTo(v?0:p, v?p:0); // Moves to starting point of line
+            ctx.lineTo(v?W:p, v?p:H); // Draw to ending point of line
+            ctx.stroke(); // Renders the line
+        }
+    });
+}
+function updateGrid(){ // Calculates the next state of the wave simultation
+    [currGrid, prevGrid] = [prevGrid, currGrid]; // Swaps arrays 
+    gridIterator((r,c)=>{ // Iterates through every cell
+        if(r <= 0 || r >= sys.rowQt-1 || c <= 0 || c >= sys.colQt-1) return; // Skips edge cells to prevent accesing out-of-bounds array indices
+        const sum = prevGrid[r-1][c]+prevGrid[r+1][c]+prevGrid[r][c-1]+prevGrid[r][c+1]; // Sums the values of the four neighboring cells
+        const average = sum/4; // Calculates average of neigbors
+        currGrid[r][c] = (average*2-currGrid[r][c])*sys.dampingFactor; 
+    }); // Core wave equation. Creates the wave propagation effect with energy loss
+}
+function animate(currentTimestamp){ // Main animation loop
+    const elapsedTime = currentTimestamp-sys.previousTimestamp; // Time since last frame
+    sys.accumulatedTime = (sys.accumulatedTime || 0)+elapsedTime; // Accumulates time for update throttling
+    if(sys.accumulatedTime >= sys.cycleTime){ // If enough time has passed for and update
+        updateGrid(); // Calculates next simulation state
+        sys.accumulatedTime = 0; // Reset accumulated time
+    }
+    sys.previousTimestamp = currentTimestamp; // Store timestamp for next frame
+    renderGrid(); // Draw current state on canvas
+    sys.requestId = requestAnimationFrame(animate); // Continue animation
+}
+function mouseHandler(e){ // Handles mouse movement over canvas
+    [sys.mCol,sys.mRow] = [(e.clientX-sys.canvasLeft)/sys.cellSize | 0, (e.clientY-sys.canvasTop)/sys.cellSize | 0]; // Destructuring syntax. Calculates grid colum and row from mouse position.
+    if(sys.mRow <= 0 || sys.mRow >= sys.rowQt-1 || sys.mCol <= 0 || sys.mCol >= sys.colQt-1) return; // Prevent creating waves at the edges
+    currGrid[sys.mRow][sys.mCol] = sys.impulseStrength; // Create wave impulse at mouse position
+}
+
+function inputHandler(e = undefined){ // Hanlde all control elements
+    ['cellSize','showGrid','cycleTime'].forEach(cl=>{ // Processes each control type
+        const inputElem = headerElem.querySelector(`input.${cl}`); // Gets the current(in forEach loop) input element
+        if(inputElem.type === 'checkbox'){ // If it's a checkbox
+            sys[cl] = inputElem.checked; // Set boolean flag 
+            return; // Skips to next control
+        }
+        sys[cl] = Number(inputElem.value); // Converts and stores numeric value
+        if(inputElem.type === 'range') // If it's a slider
+        headerElem.querySelector(`data.${cl}`).textContent = sys[cl]; // Updates displayed value
+    });
+    if(!e || e?.target?.type === 'number'){ // If initial call or number input changed
+    cancelAnimationFrame(sys.requestId); // Stop current animation
+    initialize(); // (re)initializes grid with new settings
+    sys.previousTimestamp = performance.now(); // Reset animation timing
+    sys.accumulatedTime = 0; // Reset accumulated time
+    sys.requestId = requestAnimationFrame(animate); // Starts new animation loop
+    }
+}
+
+//*************************** INITIALIZATION ************************
+onload = ()=>{
+    inputHandler(); // Initial call to set up simulatio with default values
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
