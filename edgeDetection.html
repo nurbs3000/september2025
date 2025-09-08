@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Edge Detection Gradient-based method using the Roberts Cross Operator</title>
+        <style> /* Internal CSS styling */
+            *{ /* Universal selector */
+                margin: 0; /* Removes default margin */
+                padding: 0; /* Removes default padding */
+                box-sizing: border-box; /* Includes padding and border in element's total width and height */
+                font: 2vw Arial; /* Responsive font */
+            }
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures bory takes full viewports' width */
+                height: 100vh; /* 100% of the viewport's height */
+                display: flex; /* Flexbox layout */
+                flex-direction: column; /* Stack children vertically */
+            }
+            header{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 70px; /* Fixed height */
+                display: flex; /* Flexbox layout */
+                justify-content: space-evenly; /* Spaces children evenly */
+                align-items: center; /* Centers children vertically */
+                background-color: slateGray; /* Your choice */
+            }
+            figure{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 100%; /* 100% of available parent's height (100vh - 70px) */
+                position: relative; /* Positioning context for children */
+            }
+            img{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 100%; /* 100% of available parent's height */
+                position: absolute; /* Self evident */
+                object-fit: contain; /* Scale image to fit container(figure) while preserving aspect ratio */
+                background-color: #223; /* Your choice */
+            }
+            canvas{ /* Type selector */
+                position: absolute;
+            }
+        </style>
+    </head>
+    <body> <!-- Top-level container -->
+        <header> <!-- Contains controls -->
+            <section>Display original<br>
+                <input type="checkbox" class="displayOriginal" style="width:20px;height:20px;">
+            </section>
+            <section>Threshold: <data class="threshold"></data><br>
+                <input type="range" class="threshold" min="0" max="255" value="100" autocomplete="off">
+            </section>
+        </header>
+        <figure> <!-- Container for image and canvas -->
+            <img src="edge_detect_a.jpg">
+            <canvas></canvas>
+        </figure>
+        <script> // Embedded JavaScript
+//*************************** GLOBAL VARIABLES **********************
+// References to DOM elements
+const imgElem = document.querySelector('img');
+const headerElem = document.querySelector('header');
+const figureElem = document.querySelector('figure');
+const canvasElem = document.querySelector('canvas');
+const ctx = canvasElem.getContext('2d'); // 2D rendering context for canvas
+const sys = {}; // Configuration object for system settings and parameters
+
+//*************************** EVENTS ********************************
+headerElem.addEventListener('change',inputHandler); // Listen for changes on control inputs
+
+//*************************** LOGIC *********************************
+function convertToGrayscale(arr){ // Converts RGB image data to grayscale 
+    const data = arr.data; // Get pixel data array
+    for(let i = 0; i < data.length; i += 4){ // Iterate through RGBA quadruplets
+        const luminance = 0.299*data[i]+0.587*data[i+1]+0.114*data[i+2]; // Perceptual luminance formula
+        // Set 'gray' RGB
+        data[i] = luminance;
+        data[i+1] = luminance;
+        data[i+2] = luminance;
+        // alpha channel remains unchanged
+    }
+}
+function robertsEdgeDetection(sourceData) { // Applies Roberts Cross operator for edge detection
+    const [width,height] = [sourceData.width,sourceData.height]; // Get image width and height
+    const output = new Uint8ClampedArray(sourceData.data.length); // Create output array matching source size
+    output.set(sourceData.data); // Copy source data to preserve alpha channel
+    for (let y = 0; y < height - 1; y++) { // Iterate through rows (excluding last)
+        for (let x = 0; x < width - 1; x++) { // Iterate throug columns (excluding last)
+            const idx = (y*width+x)*4; // Current pixel index in array
+            const current = sourceData.data[idx]; // Get current pixel intensity
+            const right = sourceData.data[idx + 4]; // Get right pixel intensity
+            const bottom = sourceData.data[idx + width * 4]; // Get bottom pixle intensity
+            const diagonal = sourceData.data[idx + width * 4 + 4]; // Get diagonal pixel intensity
+            const gx = current-diagonal; // Calculate horizonat gradient
+            const gy = right-bottom; // Calculate vertical gradient
+            const magnitude = Math.abs(gx)+Math.abs(gy); // Combine absolute gradients
+            const edgeValue = magnitude > sys.threshold ? 255 : 0; // Apply threshold to create binay edge map
+            output[idx] = edgeValue; // Set output red channel
+            output[idx+1] = edgeValue; // Set output green channel
+            output[idx+2] = edgeValue; // Set output blue channel
+        }
+    }
+    return new ImageData(output, width, height); // Return new ImageData
+}
+function inputHandler(){ // Handles input changes from control panel
+    sys.displayOriginal = document.querySelector('input.displayOriginal').checked; // Set checkbox state
+    sys.threshold = Number(document.querySelector('input.threshold').value); // Get slicer value
+    document.querySelector('data.threshold').textContent = sys.threshold; // Update threshold display
+    ctx.clearRect(0,0,canvasElem.width,canvasElem.height); // Clear entire canvas
+    if(sys.displayOriginal) { // If display original is checked
+        ctx.drawImage(imgElem,sys.imgLeft,sys.imgTop,sys.imgW,sys.imgH); // Draw original image
+    } else {
+        const edgeData = robertsEdgeDetection(sys.imageData); // Process image data through edge detection
+        ctx.putImageData(edgeData, sys.imgLeft, sys.imgTop); // Display result on canas
+    }
+}
+//*************************** INITIALIZATION ************************
+onload = ()=>{ // When page is loaded
+    [sys.natW,sys.natH] = [imgElem.naturalWidth,imgElem.naturalHeight]; // Get original image dimensions.
+    sys.scale = Math.min(figureElem.offsetWidth/sys.natW, figureElem.offsetHeight/sys.natH); // calculate scale factor needed to place the image inside the canvas in the same way as CSS property object-fit:contain will do
+    [sys.imgW,sys.imgH] = [sys.natW*sys.scale | 0,sys.natH*sys.scale | 0]; // Calculate scaled dimensions (| 0 is Math.floor() alternative)
+    sys.imgLeft = (figureElem.offsetWidth-sys.natW*sys.scale)/2; // calculate image left position on canvas
+    sys.imgTop = (figureElem.offsetHeight-sys.natH*sys.scale)/2; // calculate image top position on canvas
+    [canvasElem.width,canvasElem.height] = [figureElem.offsetWidth,figureElem.offsetHeight]; // Set canvas size to match container
+    ctx.drawImage(imgElem,sys.imgLeft,sys.imgTop,sys.imgW,sys.imgH); // Draw image to canvas at calculated position/size
+    sys.imageData = ctx.getImageData(sys.imgLeft,sys.imgTop,sys.imgW,sys.imgH); // Extract pixel date from canvas region
+    convertToGrayscale(sys.imageData); // Convert to grayscale
+    inputHandler(); // Initial processing and display
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
