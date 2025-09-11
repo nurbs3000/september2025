@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Snake Game</title>
+        <style> /* Internal CSS styling */
+            :root{ /* CSS pseudo-class, selects the highest-level parent element in the document tree (<html> in HTML documents) */
+                --unit: min(1vw,1vh); /* CSS Custom Property. Responsive unit */
+            }
+            *{ /* Universal selector */
+                margin: 0; /* Removes default margin */
+                padding: 0; /* Removes default padding */
+                box-sizing: border-box; /* Includes padding and border in element's total width and height */
+            }
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures body takes full viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                background-image: linear-gradient(135deg,indigo,darkOrange); /* Diagonal gradient */
+                display: grid; /* Grid layout */
+                place-items: center; /* Center children vertically and horizontally */
+            }
+            #container{ /* ID selector */
+                width: calc(60 * var(--unit)); /* Responsive width based on viewport */
+                height: calc(80 * var(--unit)); /* Responsive height */
+                background-image: linear-gradient(135deg,#251010,#452020); /* Diagonal gradient */
+                border-radius: calc(2 * var(--unit)); /* Rounded corners */
+                display: flex; /* Flexbox layout */
+                flex-direction: column; /* Stack children vertically */
+                justify-content: center; /* Destributes space evenly between and around children */
+                align-items: center; /* Centers children along the cross-axis */
+                gap: calc(2 * var(--unit)); /* Space between children */
+            }
+            header,data{ /* List selector */
+                width: calc(50 * var(--unit)); /* Responsive width */
+                height: calc(8 * var(--unit)); /* Responsive height */
+                color: linen; /* Your choice */
+                font: calc(5 * var(--unit)) 'Impact'; /* Responsive font */
+                display: grid; /* Grid layout */
+                place-items: center; /* Center children vertically and horizontally */
+            }
+            #score{ /* ID selector */
+                background: darkSlateGray; /* Your choice */
+                font: calc(3 * var(--unit)) 'Impact'; /* Responsive font */
+                justify-content: left; /* Left-align children */
+                border-radius: var(--unit); /* Rounded corners */
+                white-space: pre; /* Preserves whitepace for formating */
+            }
+            main{ /* Type selector */
+                width: calc(50 * var(--unit)); /* Responsive width */
+                height: calc(50 * var(--unit)); /* Responsive height */
+                background-color: darkSlateGray; /* Your choice */
+                position: relative;  /* For absolute positioning of snake segments and food */
+            }
+            #food{ /* ID selector */
+                background-color: orangeRed; /* Your choice */
+                border-radius: 50%; /* Circular shape */
+                position: absolute; /* Positioned within the game grid */
+            }
+        </style>
+    </head>
+    <body> <!-- Top-level container -->
+        <div id="container"> <!-- Game elements container -->
+            <header>Snake Game</header> <!-- Games title -->
+            <data id="score"></data> <!-- Score display elemenet -->
+            <main> <!-- Game grid element -->
+                <div id="food"></div> <!-- Food element -->
+            </main>
+        </div>
+        <script>
+//*************************** GLOBAL VARIABLES **********************
+// References to DOM elemlents, for performance & convenience
+const mainElem = document.querySelector('main');
+const foodElem = document.querySelector('#food');
+const dataElem = document.querySelector('data');
+const sys = { // Game state and configuration object
+    gridSize: 20, // 20x20 game's grid
+    isPause: true, // Game starts in paused state
+    isGameover: false, // Game over state flag
+    moveKey: undefined, // Currenly pressed movement key
+    moveTime: 300, // Initial time between moves in milliseconds
+    turnPoints: {}, // Object to strore turn coordinates and directions
+    keyToMove: {ArrowUp:'up',ArrowDown:'down',ArrowRight:'right',ArrowLeft:'left'}, // Key to direction mapping
+    keyToOppositeMove: {ArrowUp:'down',ArrowDown:'up',ArrowLeft:'right',ArrowRight:'left'}, // Key to opposite direction mapping
+    offsets: { // Direction to coordinate offset mapping
+        'left': [-1,0],
+        'right': [1,0],
+        'up': [0,-1],
+        'down': [0,1],
+    },
+    score: 0, // Player score
+};
+const segments = []; // Array to store snake segment objects
+//*************************** EVENTS ********************************
+document.addEventListener('keydown',handleKeys); // Key is pressed
+document.addEventListener('keyup',handleKeys); // Key is released
+//*************************** LOGIC *********************************
+function createSegment(){ // Creates a new snake segment
+    const seg = {}; // New segment object
+    if(segments.length === 0){ // If it's snake head (first segment to add)
+        seg.row = sys.gridSize/2 | 0; // Plase it in the center
+        seg.col = sys.gridSize/2 | 0;
+        seg.move = 'right'; // Initial movement direction
+    }else{ // Subesquent segments - behind the previous (last) segment
+        const lastSeg = segments[segments.length-1]; // Last segment 
+        seg.col = lastSeg.col-sys.offsets[lastSeg.move][0]; // Position behind last segment
+        seg.row = lastSeg.row-sys.offsets[lastSeg.move][1];
+        seg.move = lastSeg.move; // Inherit movement direction
+    }
+    seg.elem = document.createElement('div'); // Create DOM element for segment
+    Object.assign(seg.elem.style,{ // Style the segment element
+        left: `${seg.col*sys.cellSize+1}px`, // 1px offset for visual spacing
+        top: `${seg.row*sys.cellSize+1}px`,
+        width: `${sys.cellSize-2}px`, // 2ps smaller for grid lines effect
+        height: `${sys.cellSize-2}px`,
+        position: 'absolute',
+        backgroundColor: 'gold', // Snake color
+    });
+    segments.push(seg); // Add to segments array
+    mainElem.append(seg.elem); // Add to DOM
+}
+function moveSegment(idx){ // Updates the visual position of a segment
+    Object.assign(segments[idx].elem.style,{
+        left: `${segments[idx].col*sys.cellSize+1}px`,
+        top: `${segments[idx].row*sys.cellSize+1}px`,
+    });
+}
+async function run(){ // Main game loop
+    while(!sys.isPause && !sys.isGameover){ // Cycle while game is not paused or not game over
+        dataElem.textContent = `  Score: ${sys.score}`; // Update score display
+        await new Promise(r=>setTimeout(r,sys.moveTime)); // Pause in realtime (controls game speed)
+        if(foodElem.style.display === 'none') placeFood(); // Place food if not currently visible.Anti-pattern: DOM as state source. I should use sys.foodVisible instead. Weakest point in my code, but lets let it slide this time
+        segments.forEach((seg,i)=>{ // Process each snake segment
+            // Move segment based on its current direction
+            seg.col += sys.offsets[seg.move][0];
+            seg.row += sys.offsets[seg.move][1];
+            // Wrap around grid edges (toroidal grid)
+            seg.col = (seg.col+sys.gridSize)%sys.gridSize;
+            seg.row = (seg.row+sys.gridSize)%sys.gridSize;
+            moveSegment(i); // Update visula position
+            const turn = sys.turnPoints[`${seg.row} ${seg.col}`]; // Ched if this position has a turn point
+            if(turn){ // If this grid position has a turn point
+                seg.move = turn; // Change segment movement direction
+                if(i === segments.length-1) // Check if current segment is the last
+                    delete sys.turnPoints[`${seg.row} ${seg.col}`]; // Clean turn point when last segment passes
+            }
+            if(i && !sys.isGameover){ // Collision detection ('i' skip head segment)
+                sys.isGameover = segments[0].row === seg.row && segments[0].col === seg.col; // Check if head and current segement occupy the same spot
+            }
+        });
+        if(segments[0].row === sys.food.row && segments[0].col === sys.food.col){ // Check if head 'hit' the food
+            sys.score++; // Increase score
+            placeFood(); // Place new food
+            createSegment(); // Grow snake
+            sys.moveTime = Math.max(80,sys.moveTime*0.97); // Increase speed (with limit 80ms)
+        }
+    }
+    dataElem.textContent += sys.isGameover ? '     Game over' : '     Gama paused'; // Game over message
+}
+function placeFood(){ // Place food at random empty grid position
+    let row, col; // Row and column to be defined
+    do{ // Try random position within grid
+        row = Math.random()*sys.gridSize | 0; // | 0 is fast Math.floor()
+        col = Math.random()*sys.gridSize | 0;
+    }while(segments.some(seg=>seg.row === row && seg.col === col)); // Cycle while food is position is within snake
+    Object.assign(foodElem.style,{ // Position and show food
+        left: `${col*sys.cellSize}px`,
+        top: `${row*sys.cellSize}px`,
+        display: 'block',
+    });
+    sys.food = {row,col}; // Store food position. (ES6 shorthand for {row:row, col:col})
+}
+function handleKeys(e){ // Handler keyboard input
+    if(sys.isGameover) return; // Ignore input if game is over
+    if(e.key === ' ' && e.type === 'keydown') // Space bar toggles pause state
+        if(sys.isPause){ 
+            sys.isPause = false;
+            run(); // Start game
+        }else{
+            sys.isPause = true;
+        }
+    if(!/Arrow\w+/.test(e.key)) return; // Only process arrow keys
+    switch(e.type){ // Handle keydown vs keyup events
+        case 'keydown':
+            if(sys.keyToOppositeMove[e.key] === segments[0].move) break; // Prevents 180-degree turns (opposite direction)
+            if(!sys.moveKey){ // If no other move key is active
+                if(sys.keyToMove[e.key] === segments[0].move) break; // Prevent redundant same-direction turns
+                sys.moveKey = e.key; // Set current move key
+                segments[0].move = sys.keyToMove[sys.moveKey]; // Change head direction
+                sys.turnPoints[`${segments[0].row} ${segments[0].col}`] = sys.keyToMove[e.key]; // Store turn point
+            }
+            break;
+        case 'keyup':
+            if(e.key === sys.moveKey) sys.moveKey = undefined; // Clears move key when key is released
+            break;
+    } 
+}
+//*************************** INITIALIZATION ************************
+onload = ()=>{ // When page is loaded
+    sys.cellSize = mainElem.offsetWidth/sys.gridSize; // Calculate sell size based on grid size and container width
+    foodElem.style = `width:${sys.cellSize}px;height:${sys.cellSize}px;display:none;`; // Style food element (initially hidden)
+    createSegment(); // Create initial snake with 3 segments
+    createSegment();
+    createSegment();
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
