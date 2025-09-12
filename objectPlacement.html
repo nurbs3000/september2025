@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Object Placement Algorithm</title>
+        <style> /* Internal CSS styling */
+            *{ /* Universal selector */
+                margin: 0; /* Removes default margin */
+                padding: 0; /* Removes default padding */
+                box-sizing: border-box; /* Includes padding and border in element's total width and height */
+            }
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures body takes full viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                display: flex; /* Flexbox layout */
+                flex-direction: column; /* Stack children vertically */
+            }
+            header{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 75px; /* Fixed height */
+                display: flex; /* Flexbox layout */
+                justify-content: space-evenly; /* Destributes space evenly between and around children */
+                align-items: center; /* Centers children vertically */
+                background-color: tan; /* Your choice */
+                font: 2vw Arial; /* Responsive font */
+            }
+            figure{ /* Type selector */
+                width: 100%; /* 100% of available parent's width */
+                height: 100%; /* 100% of available parent's height */
+                position: relative; /* For absolute positioning of canvas */
+                background-color: linen; /* Your choice */
+            }
+            canvas{ /* Type selector */
+                position: absolute; /* Positioned within figure */
+            }
+        </style>
+    </head>
+    <body> <!-- Top-level container -->
+        <header> <!-- Contains control elements -->
+            <section>Rect size<br>
+                <input type="number" id="rectSize" min="10" max="70" value="40" autocomplete="off">
+            </section>
+            <section>Deviation, %<br>
+                <input type="number" id="deviation" min="0" max="70" value="0" autocomplete="off"> 
+            </section>
+            <section>Max Attempts<br>
+                <input type="number" id="maxAttempts" min="1" max="10000" value="3000" autocomplete="off" >
+            </section>
+            <button id="generate" style="min-width:12vw;height:25px;">Generate</button>
+            <section>Rectangles Qt.<br>
+                <data id="rectQt"></data> <!-- Display the count of successfully placed rectangles -->
+            </section>
+        </header>
+        <figure> <!-- Container for canvas -->
+            <canvas></canvas> <!-- Drawing surface -->
+        </figure>
+        <script>
+//*************************** GLOBAL VARIABLES **********************
+// References for DOM elements for performance & convenience
+const headerElem = document.querySelector('header');
+const figureElem = document.querySelector('figure');
+const canvasElem = document.querySelector('canvas');
+const ctx = canvasElem.getContext('2d'); // 2D rendering context for canvas
+const sys = {}; // Configuration object to store current input values
+const rectangles = []; // Array to store successfully placed rectangle objects
+//*************************** EVENTS ********************************
+headerElem.addEventListener('input',handleInputs); // Update sys object on any input change
+headerElem.querySelector('#generate').addEventListener('click',placeRectangles); // Start placement on button click
+//*************************** LOGIC *********************************
+function handleInputs(){ // Update configuration
+    ['rectSize','deviation','maxAttempts'].forEach(id=>{ // Iterate over all 3 input elments IDs
+        sys[id] = Number(headerElem.querySelector(`#${id}`).value);
+    }); // Convert input value to number and store in sys object
+}
+function isOverlapping(rect){ // Collision detection using Axis-Aligned Boudning Box (AABB) algorithm
+    return rectangles.some(r=> // Check if new rectangle overlaps ANY existing rectangle 
+            rect.left < r.left+r.width && // New rect's left edge left of existing rect's right edge
+            rect.left+rect.width > r.left && // New rect's right edge right of existing rect's left edge
+            rect.top < r.top+r.height && // New rect's top edge above existing rect's bottom edge
+            rect.top+rect.height > r.top // New rect's bottom edge below existing rect's top edge
+        );
+}
+function render(rect){ // Draws a sinle rectangle on canvas
+    ctx.fillStyle = `hsl(${360*Math.random() | 0},100%,50%)`; // Random fill color
+    ctx.fillRect(rect.left,rect.top,rect.width,rect.height); // Draw filled rectangle at position
+}
+function placeRectangles(){ // Generate and place/draw rectangles
+    const {width:W,height:H} = canvasElem; // Destructuring syntax with aliases. Shortcuts for convenience
+    ctx.clearRect(0,0,W,H); // Clear entire canvas
+    rectangles.length = 0; // Reset array
+    let attempts = 0; // Counter for consecutive failed placement attempts
+    while(attempts < sys.maxAttempts){ // Main placement loop
+        const rect = { // Create candidate rectangle with random size within deviation parameters
+            width: sys.rectSize*(1+(Math.random()-.5)*sys.deviation/50) | 0,
+            height: sys.rectSize*(1+(Math.random()-.5)*sys.deviation/50) | 0,
+        };
+        // Generate random position within canvas bounds (accounting for rectangel size, | 0 is fast Math.floor() alternative)
+        rect.left = Math.random()*(W-rect.width) | 0; // x top-left corner
+        rect.top = Math.random()*(H-rect.height) | 0; // y top-left corner
+        if(!isOverlapping(rect)){ // Check if candidate overlaps any of existing rectangles
+            rectangles.push(rect); // Add to succsfful placement array
+            render(rect); // Draw rectangle on canvas
+            attempts = 0; // Reset failure counter on success
+        }else{
+            attempts++; // Increment failure counter
+        }
+    }
+    headerElem.querySelector('#rectQt').textContent = rectangles.length; // Update UI with final count of placed rectangles
+}
+
+//*************************** INITIALIZATION ************************
+onload = ()=>{ // When page is loaded
+    [canvasElem.width,canvasElem.height] = [figureElem.offsetWidth,figureElem.offsetHeight]; // Destructuring syntax. Set canvas dimensions
+    handleInputs(); // Initialize configuration with default input values
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
