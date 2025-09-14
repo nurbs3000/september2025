@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Letter Frequency</title>
+        <style> /* Internal CSS styling */
+            body{ /* Type selector */
+                min-width: 100%; /* Ensures body spans full viewport's width */
+                height: 100vh; /* 100% of the viewport's height */
+                display: flex; /* Flexbox layout */
+                margin: 0; /* Removes default margin */
+                overflow: hidden; /* Clip overlow, no scrollbars */
+            }
+            aside{ /* Type selector */
+                width: 250px; /* Fixed width */
+                height: 100%; /* 100% of available parent's height */
+                background-color: indigo; /* Your choice */
+                color: powderBlue; /* Your choice */
+                white-space: pre; /* Preserves whitespaces and line breaks */
+                overflow: auto; /* Enables scrolling if content overflows */
+                font-family: monospace; /* Ensures character alignment */
+                font-size: 1.2em; /* Slightly larger font */
+                padding: 20px 0; /* Vertical padding only */
+            }
+            textarea{ /* Type selector */
+                flex: 1; /* Fills all remaining horizontal space */
+                background-color: darkSlateBlue; /* Your choice */
+                color: powderBlue; /* Your choice */
+                padding: 20px; /* Internal spacing for text */
+                border: none; /* Removes default border */
+                outline: none; /* Removes focus ouline */
+                resize: none; /* Disable manual resizing */
+                font: inherit; /* Inherit font from body */
+            }
+        </style>
+    </head>
+    <body>
+        <aside></aside> <!-- Container for displaying results -->
+        <textarea placeholder="Enter text for analysys..." autocomplete="off"></textarea> <!-- Text input area -->
+        <script>
+//*************************** GLOBAL VARIABLES **********************
+const textareaElem = document.querySelector('textarea'); // Reference to the textarea DOM element
+const sys = { // Object to store system state/settings
+    letterFrequency: { // Baseline letter frequency data (percentage) for English language (expected values)
+        a:	8.2,
+        b:	1.5,
+        c:	2.8,
+        d:	4.3,
+        e:	12.7,
+        f:	2.2,
+        g:	2.0,
+        h:	6.1,
+        i:	7.0,
+        j:	0.15,
+        k:	0.77,
+        l:	4.0,
+        m:	2.4,
+        n:	6.7,
+        o:	7.5,
+        p:	1.9,
+        q:	0.095,
+        r:	6.0,
+        s:	6.3,
+        t:	9.1,
+        u:	2.8,
+        v:	0.98,
+        w:	2.4,
+        x:	0.15,
+        y:	2.0,
+        z:	0.074,
+    },
+};
+//*************************** EVENTS ********************************
+textareaElem.addEventListener('input',calculateCharFrequency); // Trigger frequency calculation on text change
+//*************************** LOGIC *********************************
+function calculateCharFrequency(e){ // Main calculation function
+    sys.textLetterFrequency = {}; // Reset frequency counter object
+    sys.text = e.target.value.toLowerCase().replace(/[^a-z]/g,''); // Get text, convert to lowercase, and remove non-alphabet characters
+    sys.totalLetterCount = sys.text.length; // Store total count of valid letters for percentage calculation
+    for(const char of sys.text){ // Iterate through each letter in cleaned text
+        sys.textLetterFrequency[char] = (sys.textLetterFrequency[char] || 0)+1; // Incerment count for current letter (initialize to 0 if undefined)
+    }
+    displayCharFrequency(); // Update visula display (aside) with calculated frequencies
+}
+function displayCharFrequency(){ // Format and display results in sidebar
+    let output = ''; // Initialize output string
+    for(const char in sys.letterFrequency){ // Iterate through all letters in baseline data (a-z)
+        const count = sys.textLetterFrequency[char] || 0; // Get counted frequency or 0 if letter not present
+        const percentage = sys.totalLetterCount // Calculate percentage with fixed decimals, pad for alignment
+          ? ((count / sys.totalLetterCount) * 100).toFixed(3).padStart(6, ' ') 
+          : '0.000'.padStart(6, ' '); // Handle empty input case
+        const expected = sys.letterFrequency[char]; // Get expected frequency from baseline data
+        output += `  ${char}: ${percentage}%   exp: ${expected}%\n`; // Format line
+    }
+    document.querySelector('aside').textContent = output; // Update sidebar with formated ouput
+}
+//*******************************************************************
+        </script>
+    </body>
+</html>
